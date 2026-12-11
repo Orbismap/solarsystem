@@ -94,7 +94,26 @@ interface Mapped {
   planetPos?: V3;
 }
 
-function mapSample(s: Sample, l: Layout, moonsShown: (planetId: string) => boolean): Mapped {
+/**
+ * How much a body's own frame may shape a point of the path: fully where the body is drawn at that spot, that is
+ * now, or anywhere along the path in the scene that is centred on it. A flyby long past happened where the planet
+ * was back then, where nothing is drawn any more; bending the path around an enlarged planet there would only
+ * draw loops around empty space.
+ */
+interface LocalWeights {
+  planet: number;
+  moon: number;
+}
+const NOW: LocalWeights = { planet: 1, moon: 1 };
+
+function localWeights(s: Sample, time: number, refId: string): LocalWeights {
+  const dt = Math.abs(s.t - time) / DAY_MS;
+  const near = dt <= 2 ? 1 : dt >= 10 ? 0 : 1 - smooth01((dt - 2) / 8);
+  return { planet: s.planet?.id === refId ? 1 : near, moon: near };
+}
+const smooth01 = (x: number) => x * x * (3 - 2 * x);
+
+function mapSample(s: Sample, l: Layout, moonsShown: (planetId: string) => boolean, lw: LocalWeights = NOW): Mapped {
   let pos = displayOffset(s.P, SUN, l);
   if (!s.planet || !s.Q) return { pos, w: 0 };
   const planet = s.planet;
@@ -102,7 +121,7 @@ function mapSample(s: Sample, l: Layout, moonsShown: (planetId: string) => boole
   // the planet's frame holds out past its moons and hands over to the Sun's by the edge of its sphere of influence
   // (beyond it the craft's table is heliocentric and no longer names the planet)
   const soi = SOI[planet.id] ?? 250 * planet.radius;
-  const w = weight(len(rel), Math.min(reachOf(planet), soi / 1.5), soi);
+  const w = weight(len(rel), Math.min(reachOf(planet), soi / 1.5), soi) * lw.planet;
   const Qd = displayOffset(s.Q, SUN, l);
   if (w <= 0) return { pos, w, planetPos: Qd };
   const shown = moonsShown(planet.id) || l.moonQ > 0.99;
@@ -112,11 +131,11 @@ function mapSample(s: Sample, l: Layout, moonsShown: (planetId: string) => boole
     const off = sub(pos, Qd);
     const r = len(off);
     const min = planet.radius * l.planetBoost * KM * 1.12;
-    if (r > 0 && r < min) pos = add(Qd, scale(off, min / r));
+    if (r > 0 && r < min) pos = lerpV(pos, add(Qd, scale(off, min / r)), lw.planet);
   }
-  if (shown && s.moon && s.M) {
+  if (shown && s.moon && s.M && lw.moon > 0) {
     const relM = sub(s.P, s.M);
-    const wm = weight(len(relM), 4 * s.moon.radius, 25 * s.moon.radius);
+    const wm = weight(len(relM), 4 * s.moon.radius, 25 * s.moon.radius) * lw.moon;
     if (wm > 0) {
       const Md = add(Qd, displayOffset(sub(s.M, s.Q), planet, l));
       pos = lerpV(pos, add(Md, localOffset(relM, s.moon, l, false)), wm);
@@ -293,7 +312,7 @@ class CraftView {
         placedNow = true;
         if (s.t === time) continue;
       }
-      put(s, mapSample(s, l, moonsShown).pos);
+      put(s, mapSample(s, l, moonsShown, localWeights(s, time, refId)).pos);
     }
     if (!placedNow) put(now, m.pos);
   }
