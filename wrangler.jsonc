@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "orbis-solarsystem",
+  "compatibility_date": "2026-11-01",
+  // Statische Seite aus dist/, kein Worker-Skript.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  // Legt beim Deploy den DNS-Eintrag für solar.maltee.dev selbst an (Zone maltee.dev liegt in diesem Account).
+  "routes": [{ "pattern": "solar.maltee.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}
