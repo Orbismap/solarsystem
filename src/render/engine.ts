@@ -297,6 +297,11 @@ export class Engine {
     this.craft.enabled = on;
   }
 
+  /** Height exaggeration of the bodies with real topography (1 = true scale). */
+  setReliefScale(k: number) {
+    for (const v of this.views.values()) v.setReliefScale(k);
+  }
+
   setOrbits(on: boolean) {
     this.showOrbits = on;
     this.applyVisibility();

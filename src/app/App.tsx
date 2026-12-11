@@ -21,6 +21,7 @@ export function App() {
   const [showLabels, setShowLabels] = useState(true);
   const [showOrbits, setShowOrbits] = useState(true);
   const [showCraft, setShowCraft] = useState(true);
+  const [tallRelief, setTallRelief] = useState(false);
   const [realScale, setRealScale] = useState(false);
   const [tick, setTick] = useState(0);
 
@@ -104,6 +105,13 @@ export function App() {
             note="Echte Größen und Abstände"
             current={realScale}
             onClick={() => (setRealScale(!realScale), e?.setRealScale(!realScale))}
+          />
+          <HudRow
+            icon={<Icon name="mountain" />}
+            title="Relief überhöht"
+            note="Berge und Krater 10-fach"
+            current={tallRelief}
+            onClick={() => (setTallRelief(!tallRelief), e?.setReliefScale(tallRelief ? 1 : 10))}
           />
           <HudRow icon={<Icon name="rocket" />} title="Raumsonden" note="Echte Bahnen, JPL Horizons" current={showCraft} onClick={() => (setShowCraft(!showCraft), e?.setCraft(!showCraft))} />
           <h2>Missionen</h2>

@@ -65,7 +65,7 @@ zehn Raumsonden auf JPL-Horizons-Bahnen und Missions-Szenen (Artemis II, Perseve
 | Idee | Gesehen bei | Wo | Prio |
 |---|---|---|---|
 | **Auf dem Mond / Mars laufen** (Ich-Perspektive auf Gelände) | 3dsolarsystem (Walk on the Moon/Mars) | Render; Orbis hat schon „Laufen“ auf der Karte | B |
-| **Echtes Gelände**: Höhendaten für Mond (LOLA), Mars (MOLA), Erde; Kacheln statt einer Kugeltextur beim Heranzoomen | Google Earth, CesiumJS, NASA Trek | Render (Kachel-Globus) + Daten | B (Grundlage für alles Nahe) |
+| **Echtes Gelände**: Höhendaten für Mond (LOLA), Mars (MOLA), Erde; Kacheln statt einer Kugeltextur beim Heranzoomen | Google Earth, CesiumJS, NASA Trek | Render (Kachel-Globus) + Daten | B (Grundlage für alles Nahe). Globale Höhen und Körperformen seit 2026-12-11 (`relief`, `shape`); offen: Kacheln beim Heranzoomen, Erde, Venus ohne Wolken, Deimos und die übrigen Monde |
 | **Orte und Landeplätze**: Apollo-Landestellen, Rover, Krater/Vulkane mit Namen (IAU-Gazetteer) | NASA Trek, Google Earth | Extra (Oberflächen-Marker) | A |
 | **Himmel vom Standort**: auf einen Ort der Erde stellen und den Himmel sehen | Stellarium, solAR-Rezension, 3dsolarsystem (Look at the sky) | Szene + Kamera | B |
 | **Live-Erdbilder**: Wolken von heute (GOES/Himawari/Meteosat), Wetter und Wind auf dem Globus | NASA Worldview, Windy, earth.nullschool | Extra; Daten liegen in Orbis Wetter/Karten | B |

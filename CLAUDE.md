@@ -8,6 +8,8 @@
 - Aufbau: `src/sim` rechnet (km, Ekliptik J2000, Float64), `src/render/layout.ts` entscheidet, wie groß und wie weit
   etwas gezeigt wird, `src/render` zeichnet relativ zu einem wandernden Ursprung. Neue Körper → `src/data/bodies.ts`,
   neue Ansichten → `src/data/scenes.ts`, Satelliten/Markierungen → ein Extra in `src/extras/`.
+- Relief: `shape`/`flattening` streckt die Kugel (`bodyView.ts`), `relief` lädt `<id>_height` (Verschiebung) und
+  `<id>_normal` (Schattierung) aus `scripts/fetch-relief.py`. Höhen relativ zur Form, Mittel 0.
 - Raumsonden: Bahn-Tabellen aus JPL Horizons (`scripts/fetch-trajectories.mjs` → `public/trajectories/`), Rechnung in
   `src/sim/trajectory.ts`, Darstellung in `src/render/craftLayer.ts` (eigene Ebene, keine Extras: sie müssen in jedem
   Layout zwischen Sonnen- und Planetenstauchung überblenden). Neue Sonde: `src/data/spacecraft.ts` + Skript.

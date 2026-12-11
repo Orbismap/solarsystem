@@ -9,6 +9,8 @@ import { loadTexture, type Tier } from './textures';
 
 const SPHERE = new THREE.SphereGeometry(1, 192, 96);
 const SPHERE_LO = new THREE.SphereGeometry(1, 64, 32);
+/** Bodies with real topography: enough vertices for Olympus Mons, Hellas or the Moon's basins to show at the limb. */
+const SPHERE_RELIEF = new THREE.SphereGeometry(1, 512, 256);
 
 const _m = new THREE.Matrix4();
 const _x = new THREE.Vector3();
@@ -72,7 +74,8 @@ export class BodyView {
       const night = look.kind === 'texture' && !!look.night;
       const spec = look.kind === 'texture' && !!look.specular;
       patchMaterial(mat, this.uniforms, { night, procedural, specularRoughness: spec });
-      this.surface = new THREE.Mesh(body.radius > 200 ? SPHERE : SPHERE_LO, mat);
+      this.surface = new THREE.Mesh(body.relief ? SPHERE_RELIEF : body.radius > 200 ? SPHERE : SPHERE_LO, mat);
+      if (body.relief) void this.loadRelief('2k');
       if (look.kind === 'procedural') {
         this.uniforms.uTint0.value.set(look.tint[0]).convertSRGBToLinear();
         this.uniforms.uTint1.value.set(look.tint[1]).convertSRGBToLinear();
@@ -96,7 +99,12 @@ export class BodyView {
     this.surface.name = body.id;
     this.surface.userData.bodyId = body.id;
     this.spin.add(this.surface);
-    if (body.flattening) this.surface.scale.set(1, 1 - body.flattening, 1);
+    this.updateLowest();
+    if (body.shape) {
+      // body axes: x = prime meridian (a), y = pole (c), z = 90° longitude (b)
+      const [a, b, c] = body.shape;
+      this.surface.scale.set(a / body.radius, c / body.radius, b / body.radius);
+    } else if (body.flattening) this.surface.scale.set(1, 1 - body.flattening, 1);
 
     if (body.atmosphere) {
       this.atmosphere = new THREE.Mesh(SPHERE_LO, atmosphereMaterial(body.atmosphere));
@@ -152,8 +160,56 @@ export class BodyView {
     this.tier = tier;
   }
 
+  /** Real topography: the height map lifts the vertices, the normal map shades craters and ridges. */
+  private async loadRelief(tier: Tier) {
+    const mat = this.surface.material as THREE.MeshStandardMaterial;
+    const [height, normal] = await Promise.all([tier === '2k' ? loadTexture(`${this.body.id}_height`, '2k', false) : Promise.resolve(undefined), loadTexture(`${this.body.id}_normal`, tier, false)]);
+    if (height) {
+      height.minFilter = THREE.LinearFilter;
+      height.generateMipmaps = false;
+      mat.displacementMap = height;
+    }
+    mat.normalMap = normal;
+    this.applyRelief();
+    mat.needsUpdate = true;
+    this.reliefTier = tier;
+  }
+
+  private reliefTier?: Tier;
+  private reliefScale = 1;
+  /** Lowest point of the drawn surface as a fraction of `radius`. */
+  private lowest = 1;
+
+  private updateLowest() {
+    const b = this.body;
+    const shape = b.shape ? Math.min(...b.shape) / b.radius : 1 - (b.flattening ?? 0);
+    this.lowest = shape + (b.relief ? Math.min(0, b.relief.min / b.radius) * this.reliefScale : 0);
+  }
+
+  /** Exaggerates heights (1 = true scale). Slopes grow more gently so the lighting stays believable. */
+  setReliefScale(k: number) {
+    this.reliefScale = k;
+    this.applyRelief();
+  }
+
+  private applyRelief() {
+    this.updateLowest();
+    const relief = this.body.relief;
+    if (!relief) return;
+    const mat = this.surface.material as THREE.MeshStandardMaterial;
+    const k = this.reliefScale;
+    mat.displacementScale = ((relief.max - relief.min) / this.body.radius) * k;
+    mat.displacementBias = (relief.min / this.body.radius) * k;
+    const n = Math.sqrt(k) / relief.slope;
+    mat.normalScale.set(n, n);
+  }
+
   /** Swaps in the 8k textures once (focus body on capable devices). */
   upgrade() {
+    if (this.body.relief && this.reliefTier === '2k') {
+      this.reliefTier = '8k';
+      void this.loadRelief('8k');
+    }
     if (this.tier === '8k' || this.upgrading) return;
     const look = this.body.look;
     if (look.kind !== 'texture' || !look.hi) return;
@@ -209,7 +265,8 @@ export class BodyView {
     if (this.atmosphere) {
       const am = this.atmosphere.material.uniforms;
       am.uCenter!.value.copy(this.group.position);
-      am.uR!.value = placed.radius;
+      // the glow starts at the lowest ground, below the mean sphere on flattened or (exaggerated) deep terrain
+      am.uR!.value = placed.radius * this.lowest;
       am.uRa!.value = placed.radius * (1 + this.body.atmosphere!.height);
       am.uSun!.value.copy(sunScene);
       this.atmosphere.scale.setScalar(placed.radius * (1 + this.body.atmosphere!.height));
