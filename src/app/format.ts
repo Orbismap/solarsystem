@@ -12,9 +12,12 @@ export function fmtDistance(km: number): string {
 
 export function fmtDuration(hours: number): string {
   const h = Math.abs(hours);
+  if (h < 1 / 60) return `${nf(1).format(h * 3600)} s`;
   if (h < 48) {
-    const hh = Math.floor(h);
-    const mm = Math.round((h - hh) * 60);
+    let hh = Math.floor(h);
+    let mm = Math.round((h - hh) * 60);
+    if (mm === 60) (hh++, (mm = 0));
+    if (!hh) return `${mm} min`;
     return mm ? `${hh} h ${mm} min` : `${hh} h`;
   }
   const d = h / 24;
