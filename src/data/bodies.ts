@@ -56,6 +56,16 @@ export interface Body {
   radius: number; // equatorial, km
   /** Polar flattening (Saturn 0.098). */
   flattening?: number;
+  /**
+   * Triaxial shape from the IAU report, km: a along the prime meridian (on locked moons towards the parent), b, and
+   * the polar radius c. `radius` stays the size the layout works with; the drawn body is stretched to these.
+   */
+  shape?: [number, number, number];
+  /**
+   * Real topography (scripts/fetch-relief.py): textures `<id>_height` and `<id>_normal`. Heights in km relative to
+   * the shape, as stored in the 8-bit height map; `slope` is the factor the normal map's slopes were stored with.
+   */
+  relief?: { min: number; max: number; slope: number };
   orbit: OrbitModel;
   rotation?: Rotation;
   /** Tidally locked without an IAU model: the same side always faces the parent. */
@@ -80,6 +90,8 @@ export interface Body {
 
 const jpl = (el: OrbitModel & { kind: 'kepler-jpl' }) => el;
 
+const URANIAN_SHAPES: Record<string, [number, number, number]> = { miranda: [240.4, 234.2, 232.9], ariel: [581.1, 577.9, 577.7] };
+
 export const BODIES: Body[] = [
   {
     id: 'sun',
@@ -98,6 +110,8 @@ export const BODIES: Body[] = [
     kind: 'planet',
     parent: 'sun',
     radius: 2439.7,
+    shape: [2440.53, 2440.53, 2438.26],
+    relief: { min: -5.587, max: 4.182, slope: 2 },
     orbit: jpl({ kind: 'kepler-jpl', el: [0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593], rate: [0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081] }),
     rotation: { ra: [281.0103, -0.0328], dec: [61.4155, -0.0049], w: [329.5988, 6.1385108] },
     look: { kind: 'texture', map: 'mercury', hi: true },
@@ -123,6 +137,7 @@ export const BODIES: Body[] = [
     kind: 'planet',
     parent: 'sun',
     radius: 6371,
+    flattening: 0.0033528,
     // Earth–Moon barycentre; Earth itself is placed opposite the Moon in system.ts
     orbit: jpl({ kind: 'kepler-jpl', el: [1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0], rate: [0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0] }),
     rotation: { ra: [0, -0.641], dec: [90, -0.557], w: [190.147, 360.9856235] },
@@ -137,6 +152,7 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'earth',
     radius: 1737.4,
+    relief: { min: -7.811, max: 9.383, slope: 1 },
     orbit: { kind: 'moon-meeus' },
     rotation: { ra: [269.9949, 0.0031], dec: [66.5392, 0.013], w: [38.3213, 13.17635815] },
     look: { kind: 'texture', map: 'moon', hi: true },
@@ -149,6 +165,8 @@ export const BODIES: Body[] = [
     kind: 'planet',
     parent: 'sun',
     radius: 3389.5,
+    relief: { min: -6.935, max: 22.122, slope: 2 },
+    flattening: 0.005886,
     orbit: jpl({ kind: 'kepler-jpl', el: [1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891], rate: [0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343] }),
     rotation: { ra: [317.269202, -0.10927547], dec: [54.432516, -0.05827105], w: [176.049863, 350.891982443297] },
     look: { kind: 'texture', map: 'mars', hi: true },
@@ -162,9 +180,11 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'mars',
     radius: 11.1,
+    shape: [13.0, 11.4, 9.1],
+    relief: { min: -1.409, max: 1.689, slope: 1 },
     orbit: { kind: 'mean', a: 9376, e: 0.0151, i: 1.075, L0: 35.06, period: 0.31891023, nodeRate: -0.43533 },
     locked: true,
-    look: { kind: 'procedural', tint: ['#463f39', '#7c7166'], detail: 'moon', detailMix: 0.7, seed: 3 },
+    look: { kind: 'procedural', tint: ['#463f39', '#7c7166'], detail: 'moon', detailMix: 0.3, seed: 3 },
     color: '#7c7166',
     info: { text: 'Kreist so tief, dass er in rund 50 Millionen Jahren zerbrechen wird.' },
   },
@@ -174,6 +194,7 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'mars',
     radius: 6.2,
+    shape: [7.8, 6.0, 5.1],
     orbit: { kind: 'mean', a: 23458, e: 0.0002, i: 1.788, L0: 79.41, period: 1.26244, nodeRate: -0.01800 },
     locked: true,
     look: { kind: 'procedural', tint: ['#5a5047', '#8b7f72'], detail: 'moon', detailMix: 0.5, seed: 7 },
@@ -186,10 +207,12 @@ export const BODIES: Body[] = [
     kind: 'dwarf',
     parent: 'sun',
     radius: 469.7,
+    shape: [487.3, 487.3, 446.0],
+    relief: { min: -8.749, max: 12.035, slope: 1 },
     // mean elements at J2000 (MPC), rates from the mean motion
     orbit: jpl({ kind: 'kepler-jpl', el: [2.7675, 0.0758, 10.594, 153.39, 153.73, 80.33], rate: [0, 0, 0, 7826.6, 0, 0] }),
     rotation: { ra: [291.418, 0], dec: [66.764, 0], w: [170.65, 952.1532] },
-    look: { kind: 'procedural', tint: ['#4e4b47', '#8c8984'], detail: 'moon', detailMix: 0.75, seed: 11 },
+    look: { kind: 'procedural', tint: ['#4e4b47', '#8c8984'], detail: 'moon', detailMix: 0.3, seed: 11 },
     color: '#8c8984',
     info: { text: 'Der größte Körper im Asteroidengürtel, ein Zwergplanet mit hellen Salzflecken im Krater Occator.', day: 9.074, moons: 0, temp: -105, gravity: 0.28 },
   },
@@ -214,6 +237,7 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'jupiter',
     radius: 1821.6,
+    shape: [1829.4, 1819.4, 1815.7],
     orbit: { kind: 'mean', a: 421_700, e: 0.0041, L0: 106.07719, period: 1.769137786 },
     rotation: { ra: [268.05, -0.009], dec: [64.5, 0.003], w: [200.39, 203.4889538] },
     look: { kind: 'procedural', tint: ['#9c6a22', '#f1e08a'], detail: 'mercury', detailMix: 0.35, noise: 2.2, seed: 2 },
@@ -226,6 +250,7 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'jupiter',
     radius: 1560.8,
+    shape: [1562.6, 1560.3, 1559.5],
     orbit: { kind: 'mean', a: 671_034, e: 0.009, i: 0.47, L0: 175.73161, period: 3.551181041 },
     rotation: { ra: [268.08, -0.009], dec: [64.51, 0.003], w: [36.022, 101.3747235] },
     look: { kind: 'procedural', tint: ['#8a6a4a', '#efe6d6'], detail: 'mercury', detailMix: 0.25, noise: 3.5, seed: 5 },
@@ -278,6 +303,7 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'saturn',
     radius: 198.2,
+    shape: [207.8, 196.7, 190.6],
     orbit: { kind: 'mean', a: 185_539, e: 0.0196, i: 1.574, L0: 128.8, period: 0.942421959 },
     locked: true,
     look: { kind: 'procedural', tint: ['#7d7a76', '#d4d1cc'], detail: 'moon', detailMix: 0.8, seed: 17 },
@@ -290,6 +316,7 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'saturn',
     radius: 252.1,
+    shape: [256.6, 251.4, 248.3],
     orbit: { kind: 'mean', a: 238_042, e: 0.0047, i: 0.009, L0: 200.2, period: 1.370218 },
     locked: true,
     look: { kind: 'procedural', tint: ['#b9c4cc', '#ffffff'], detail: 'mercury', detailMix: 0.25, noise: 2, seed: 19 },
@@ -302,6 +329,7 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'saturn',
     radius: 531.1,
+    shape: [538.4, 528.3, 526.3],
     orbit: { kind: 'mean', a: 294_672, e: 0.0001, i: 1.091, L0: 285.3, period: 1.887802 },
     locked: true,
     look: { kind: 'procedural', tint: ['#8f8c88', '#e6e3de'], detail: 'moon', detailMix: 0.7, seed: 23 },
@@ -314,6 +342,7 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'saturn',
     radius: 561.4,
+    shape: [563.4, 561.3, 559.6],
     orbit: { kind: 'mean', a: 377_415, e: 0.0022, i: 0.028, L0: 254.7, period: 2.736915 },
     locked: true,
     look: { kind: 'procedural', tint: ['#7f7b77', '#dad6d0'], detail: 'moon', detailMix: 0.7, seed: 29 },
@@ -326,6 +355,7 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'saturn',
     radius: 763.8,
+    shape: [765.0, 763.1, 762.4],
     orbit: { kind: 'mean', a: 527_068, e: 0.001, i: 0.331, L0: 359.4, period: 4.518212 },
     locked: true,
     look: { kind: 'procedural', tint: ['#77736f', '#d8d4ce'], detail: 'moon', detailMix: 0.8, seed: 31 },
@@ -351,6 +381,7 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'saturn',
     radius: 734.5,
+    shape: [745.7, 745.7, 712.1],
     orbit: { kind: 'mean', a: 3_560_820, e: 0.0283, i: 15.47, node: 75, L0: 76.8, period: 79.3215, plane: 'ecliptic' },
     locked: true,
     look: { kind: 'procedural', tint: ['#2b231c', '#e2ddd2'], detail: 'moon', detailMix: 0.6, seed: 41, twoTone: 1 },
@@ -379,6 +410,7 @@ export const BODIES: Body[] = [
       kind: 'moon',
       parent: 'uranus',
       radius: Number(r),
+      shape: URANIAN_SHAPES[id],
       // Uranus spins backwards relative to its IAU north pole (W decreases): its moons follow the spin, so i ≈ 180°
       orbit: { kind: 'mean', a: Number(a.replace(/_/g, '')), i: 180 - Number(i), L0: 70 * k + 30, period: Number(period) },
       locked: true,
@@ -419,9 +451,10 @@ export const BODIES: Body[] = [
     kind: 'dwarf',
     parent: 'sun',
     radius: 1188.3,
+    relief: { min: -3.695, max: 4.146, slope: 1 },
     orbit: jpl({ kind: 'kepler-jpl', el: [39.48211675, 0.2488273, 17.14001206, 238.92903833, 224.06891629, 110.30393684], rate: [-0.00031596, 0.0000517, 0.00004818, 145.20780515, -0.04062942, -0.01183482] }),
     rotation: { ra: [132.993, 0], dec: [-6.163, 0], w: [302.695, 56.3625225] },
-    look: { kind: 'procedural', tint: ['#5a3a28', '#efdcc4'], detail: 'mercury', detailMix: 0.35, noise: 1.4, seed: 67 },
+    look: { kind: 'procedural', tint: ['#5a3a28', '#efdcc4'], detail: 'mercury', detailMix: 0.15, noise: 1.4, seed: 67 },
     color: '#cfae8c',
     info: { text: 'Zwergplanet im Kuipergürtel mit einem herzförmigen Gletscher aus Stickstoffeis, Tombaugh Regio.', day: -153.29, moons: 5, temp: -229, gravity: 0.62 },
   },
@@ -431,9 +464,10 @@ export const BODIES: Body[] = [
     kind: 'moon',
     parent: 'pluto',
     radius: 606,
+    relief: { min: -12.654, max: 7.13, slope: 1 },
     orbit: { kind: 'mean', a: 19_591, e: 0.0002, i: 0, L0: 122.7, period: 6.3872273 },
     locked: true,
-    look: { kind: 'procedural', tint: ['#4f4845', '#b2aca6'], detail: 'moon', detailMix: 0.55, seed: 71 },
+    look: { kind: 'procedural', tint: ['#4f4845', '#b2aca6'], detail: 'moon', detailMix: 0.25, seed: 71 },
     color: '#a9a39d',
     info: { text: 'Halb so groß wie Pluto: Beide zeigen einander stets dieselbe Seite.' },
   },

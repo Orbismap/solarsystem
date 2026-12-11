@@ -13,7 +13,8 @@ Orbismap/data. **Prio**: A = bald, passt direkt; B = lohnt sich; C = später/gro
 ## Schon da
 
 Echte Bahnen und Drehung zur Zeit, Szenen-Chips, gestauchter und maßstabsgetreuer Modus, Zeitleiste mit Tempo,
-Infokarte, Finsternis- und Ringschatten, Atmosphären, Nachtlichter, ISS und Tiangong live.
+Infokarte, Finsternis- und Ringschatten, Atmosphären, Nachtlichter, ISS und Tiangong live. Seit 2026-12-11:
+zehn Raumsonden auf JPL-Horizons-Bahnen und Missions-Szenen (Artemis II, Perseverance, Juno, Voyager, Parker).
 
 ## Zeit und Ereignisse
 
@@ -29,7 +30,7 @@ Infokarte, Finsternis- und Ringschatten, Atmosphären, Nachtlichter, ISS und Tia
 
 | Idee | Gesehen bei | Wo | Prio |
 |---|---|---|---|
-| **Raumsonden mit echten Flugbahnen** (Voyager, New Horizons, Juno, Europa Clipper, JUICE, Parker, Psyche, Artemis II) aus JPL-Horizons-Tabellen | NASA Eyes | Extra + neues `OrbitModel` „Tabelle“ + Daten | A (Grundlage für Marsmission) |
+| **Raumsonden mit echten Flugbahnen** (Voyager, New Horizons, Juno, Europa Clipper, JUICE, Parker, Psyche, Artemis II) aus JPL-Horizons-Tabellen | NASA Eyes | `src/sim/trajectory.ts`, `src/render/craftLayer.ts` | erledigt |
 | **Marsmission-Rekonstruktion**: Start, Transfer, Landung (Perseverance/Curiosity), dann Rover-Fahrtweg auf dem Mars | NASA Eyes (Missionen), 3dsolarsystem (Launches) | Szene + Extra; Landeplatz/Fahrtweg als Oberflächen-Extra | A |
 | **Bahnansicht einer Mission**: ganze Flugbahn aus einem passenden Bezugssystem (z. B. Erde–Mond-rotierend für Artemis) | NASA Eyes (Trajectory View) | Render (rotierendes Bezugssystem) | B |
 | **Mehr Satelliten um die Erde**: Gruppen (Starlink, GPS, Galileo, Wetter), Farbe nach Höhe, Bodenspur | 3dsolarsystem (Satellites), Orbis Karten (Satelliten-Layer) | Extra, Daten schon im Live-Speicher | A |
@@ -64,7 +65,7 @@ Infokarte, Finsternis- und Ringschatten, Atmosphären, Nachtlichter, ISS und Tia
 | Idee | Gesehen bei | Wo | Prio |
 |---|---|---|---|
 | **Auf dem Mond / Mars laufen** (Ich-Perspektive auf Gelände) | 3dsolarsystem (Walk on the Moon/Mars) | Render; Orbis hat schon „Laufen“ auf der Karte | B |
-| **Echtes Gelände**: Höhendaten für Mond (LOLA), Mars (MOLA), Erde; Kacheln statt einer Kugeltextur beim Heranzoomen | Google Earth, CesiumJS, NASA Trek | Render (Kachel-Globus) + Daten | B (Grundlage für alles Nahe) |
+| **Echtes Gelände**: Höhendaten für Mond (LOLA), Mars (MOLA), Erde; Kacheln statt einer Kugeltextur beim Heranzoomen | Google Earth, CesiumJS, NASA Trek | Render (Kachel-Globus) + Daten | B (Grundlage für alles Nahe). Globale Höhen und Körperformen seit 2026-12-11 (`relief`, `shape`); offen: Kacheln beim Heranzoomen, Erde, Venus ohne Wolken, Deimos und die übrigen Monde |
 | **Orte und Landeplätze**: Apollo-Landestellen, Rover, Krater/Vulkane mit Namen (IAU-Gazetteer) | NASA Trek, Google Earth | Extra (Oberflächen-Marker) | A |
 | **Himmel vom Standort**: auf einen Ort der Erde stellen und den Himmel sehen | Stellarium, solAR-Rezension, 3dsolarsystem (Look at the sky) | Szene + Kamera | B |
 | **Live-Erdbilder**: Wolken von heute (GOES/Himawari/Meteosat), Wetter und Wind auf dem Globus | NASA Worldview, Windy, earth.nullschool | Extra; Daten liegen in Orbis Wetter/Karten | B |
@@ -86,7 +87,7 @@ Infokarte, Finsternis- und Ringschatten, Atmosphären, Nachtlichter, ISS und Tia
 
 ## Vorschlag für die nächsten Schritte
 
-1. **Tabellen-Bahnmodell + Raumsonden** (Horizons-Export über Orbismap/data): Grundlage für Missionen und die Marsmission.
+1. ~~**Tabellen-Bahnmodell + Raumsonden**~~ erledigt; als Nächstes darauf: Marsmission mit Landeplatz und Rover-Fahrtweg.
 2. **Ereignis-Sprünge** (Finsternisse, Mondphasen, Konjunktionen) und **Datum/Szene in der URL**.
 3. **Suche, Ebenen-Schalter, Lichtmodus, Messwerkzeug**: kleine Dinge, große Wirkung.
 4. **Satellitengruppen** um die Erde aus den schon vorhandenen TLE-Daten.

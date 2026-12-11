@@ -76,6 +76,8 @@
   .lbl[data-kind='extra'] > span { font-weight: 500; color: var(--text-2); }
   .lbl[data-kind='extra'] > span { color: var(--c); font-size: var(--fs-axis); }
   .lbl[data-kind='extra'] > i { opacity: 0; }
+  .lbl[data-kind='craft'] > span { color: var(--c); font-weight: 500; }
+  .lbl[data-kind='craft'] > i { opacity: 0; }
   .lbl > span:hover { background: rgba(255, 255, 255, 0.1); }
   .lbl[data-focus='true'] > span { color: #fff; }
 

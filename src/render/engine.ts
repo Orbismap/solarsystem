@@ -7,12 +7,14 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { BODIES, BODY, childrenOf, type Body } from '../data/bodies';
 import type { Scene } from '../data/scenes';
+import { CRAFT, SPACECRAFT } from '../data/spacecraft';
 import { EXTRAS } from '../extras';
 import type { Extra, ExtraLabel } from '../extras/types';
 import { AU, DEG, OBLIQUITY, cross, len, lerpV, norm, rotate, scale, sub, toScene, type V3 } from '../sim/math';
 import type { OrbitModel } from '../sim/orbits';
 import { computeSystem, type BodyState } from '../sim/system';
 import { BodyView } from './bodyView';
+import { CraftLayer } from './craftLayer';
 import { KM, TRUE_LAYOUT, helioDistance, lerpLayout, moonDistance, place, type Layout, type Placed } from './layout';
 import { OrbitLine } from './orbitLine';
 import { canUseHiTier, configureTextures, loadTexture } from './textures';
@@ -80,6 +82,7 @@ export class Engine {
   private readonly occluders = new Map<string, string[]>();
   private readonly labels = new Map<string, LabelEntry>();
   private readonly anchors = new Map<string, THREE.Group>();
+  private readonly craft = new CraftLayer();
   private extraLabels: ExtraLabel[] = [];
   private extras: Extra[] = [];
   private raf = 0;
@@ -104,6 +107,7 @@ export class Engine {
   realScale = false;
   showLabels = true;
   showOrbits = true;
+  showCraft = true;
   events: EngineEvents = {};
 
   constructor(
@@ -149,11 +153,13 @@ export class Engine {
 
     this.loadSky();
     this.build();
+    this.scene.add(this.craft.group);
 
     this.current = scene;
     this.layout = this.layoutFrom = this.layoutTo = this.realScale ? TRUE_LAYOUT : scene.layout;
     this.focusId = scene.focus;
     this.speed = scene.speed;
+    if (scene.time) this.time = Date.parse(scene.time);
 
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(host);
@@ -229,6 +235,19 @@ export class Engine {
       const priority = b.kind === 'star' ? 4 : b.kind === 'planet' ? 3 : b.kind === 'dwarf' ? 2 : 1 + b.radius / 10_000;
       this.labels.set(b.id, { el, priority });
     }
+    for (const c of SPACECRAFT) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'lbl';
+      el.dataset.kind = 'craft';
+      el.style.setProperty('--c', c.color);
+      el.innerHTML = '<i></i><span></span>';
+      el.querySelector('span')!.textContent = c.name;
+      el.addEventListener('click', () => this.events.pick?.(c.id));
+      el.hidden = true;
+      this.labelLayer.append(el);
+      this.labels.set(c.id, { el, priority: 0.8 });
+    }
   }
 
   // ---------- public API ----------
@@ -237,6 +256,12 @@ export class Engine {
     const prev = this.current;
     this.current = scene;
     this.speed = scene.speed;
+    if (scene.time) {
+      // a mission starts at its own moment: aim the camera by the sky of that moment
+      this.time = Date.parse(scene.time);
+      this.states = computeSystem(this.time);
+      this.placed = place(this.states, this.layout);
+    }
     this.animateLayout(this.realScale ? TRUE_LAYOUT : scene.layout);
     this.applyVisibility();
     this.unmountExtras();
@@ -252,7 +277,8 @@ export class Engine {
     const p = this.placed.get(id);
     if (!p) return;
     const dir = norm([this.camera.position.x, -this.camera.position.z, this.camera.position.y]);
-    this.flyTo(id, p.radius * 4.2, dir, 2);
+    const craft = CRAFT.has(id) ? [...this.craft.shown()].find((c) => c.id === id) : undefined;
+    this.flyTo(id, craft ? craft.viewDistance : p.radius * 4.2, dir, 2);
   }
 
   setRealScale(on: boolean) {
@@ -263,6 +289,17 @@ export class Engine {
   setLabels(on: boolean) {
     this.showLabels = on;
     this.labelLayer.hidden = !on;
+  }
+
+  /** Spacecraft markers and paths. */
+  setCraft(on: boolean) {
+    this.showCraft = on;
+    this.craft.enabled = on;
+  }
+
+  /** Height exaggeration of the bodies with real topography (1 = true scale). */
+  setReliefScale(k: number) {
+    for (const v of this.views.values()) v.setReliefScale(k);
   }
 
   setOrbits(on: boolean) {
@@ -281,10 +318,16 @@ export class Engine {
     return this.states.get(id);
   }
 
+  /** Live state of a spacecraft (null outside its table or before it has loaded). */
+  craftState(id: string) {
+    return this.craft.state(id);
+  }
+
   dispose() {
     cancelAnimationFrame(this.raf);
     this.resizeObs.disconnect();
     this.unmountExtras();
+    this.craft.dispose();
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -360,7 +403,7 @@ export class Engine {
     const from = this.fly ? this.fly.to : this.focusId;
     const fromDist = this.camera.position.length();
     const fromDir = norm([this.camera.position.x, -this.camera.position.z, this.camera.position.y]);
-    const a = this.placed.get(from)!.pos;
+    const a = this.placed.get(from)?.pos ?? this.origin;
     const b = this.placed.get(id)!.pos;
     const sep = len(sub(a, b));
     const bump = Math.max(0, Math.log(sep / Math.max(fromDist, toDist)) * 0.45);
@@ -368,7 +411,7 @@ export class Engine {
     this.focusId = id;
     this.applyVisibility();
     this.events.focus?.(id);
-    if (this.hiTier) this.views.get(id)!.upgrade();
+    if (this.hiTier) this.views.get(id)?.upgrade();
   }
 
   private finishFly() {
@@ -459,6 +502,14 @@ export class Engine {
 
     this.states = computeSystem(this.time);
     this.placed = place(this.states, this.layout);
+    this.craft.update({ time: this.time, focusId: this.focusId, layout: this.layout, scene: this.current, showTrails: this.showOrbits });
+    for (const c of this.craft.shown()) this.placed.set(c.id, { pos: c.pos, radius: 1e-4, localScale: KM });
+    // a spacecraft in focus may have left the scene (its table ended, or it flew out of the planet's reach)
+    if (!this.placed.has(this.focusId) || (this.fly && !(this.placed.has(this.fly.from) && this.placed.has(this.fly.to)))) {
+      this.fly = null;
+      this.focusId = this.current.focus;
+      this.events.focus?.(this.focusId);
+    }
 
     // floating origin and camera
     if (this.fly) {
@@ -507,6 +558,8 @@ export class Engine {
       g.position.set(p[0], p[1], p[2]);
     }
     for (const [, line] of this.orbits) if (line.line.visible) line.update(this.time, this.layout);
+
+    this.craft.draw(this.origin);
 
     for (const [bodyId, g] of this.anchors) {
       const p = this.placed.get(bodyId)!;
@@ -566,6 +619,12 @@ export class Engine {
     for (const [id, view] of this.views) {
       if (!view.group.visible) continue;
       consider(id, view.group.position, view.radius, this.labels.get(id)!.priority);
+    }
+    for (const c of this.craft.shown()) {
+      const s = toScene(sub(c.pos, this.origin));
+      // a mission's own craft is what the scene is about: its label comes before the planets'
+      const featured = this.current.craft?.includes(c.id);
+      consider(c.id, new THREE.Vector3(s[0], s[1], s[2]), 0, featured ? 3.5 : this.labels.get(c.id)!.priority);
     }
     for (const l of this.extraLabels) {
       const g = this.anchors.get(l.anchor);

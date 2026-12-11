@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { BODY } from '../data/bodies';
 import { SCENES, sceneById, type Scene } from '../data/scenes';
+import { CRAFT } from '../data/spacecraft';
 import { Engine } from '../render/engine';
 import { Icon } from '../ui/icons/Icon';
 import { HudMenu, HudRow, OrbisHud, useMenuShortcut } from '../ui/hud/OrbisHud';
-import { InfoCard } from './InfoCard';
+import { CraftCard, InfoCard } from './InfoCard';
 import { SceneStrip } from './SceneStrip';
 import { TimeBar } from './TimeBar';
 
@@ -19,6 +20,8 @@ export function App() {
   const [menu, setMenu] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
   const [showOrbits, setShowOrbits] = useState(true);
+  const [showCraft, setShowCraft] = useState(true);
+  const [tallRelief, setTallRelief] = useState(false);
   const [realScale, setRealScale] = useState(false);
   const [tick, setTick] = useState(0);
 
@@ -41,6 +44,11 @@ export function App() {
     const e = engine.current;
     if (!e) return;
     e.events.pick = (id) => {
+      if (CRAFT.has(id)) {
+        e.focus(id);
+        setSelected(id);
+        return;
+      }
       const own = SCENES.find((s) => s.focus === id && s.id !== 'sun-earth-moon');
       const fromOverview = scene.focus === 'sun' && id !== 'sun';
       if (own && fromOverview && BODY.get(id)!.kind !== 'moon') openScene(own);
@@ -98,12 +106,24 @@ export function App() {
             current={realScale}
             onClick={() => (setRealScale(!realScale), e?.setRealScale(!realScale))}
           />
+          <HudRow
+            icon={<Icon name="mountain" />}
+            title="Relief überhöht"
+            note="Berge und Krater 10-fach"
+            current={tallRelief}
+            onClick={() => (setTallRelief(!tallRelief), e?.setReliefScale(tallRelief ? 1 : 10))}
+          />
+          <HudRow icon={<Icon name="rocket" />} title="Raumsonden" note="Echte Bahnen, JPL Horizons" current={showCraft} onClick={() => (setShowCraft(!showCraft), e?.setCraft(!showCraft))} />
+          <h2>Missionen</h2>
+          {SCENES.filter((s) => s.mission).map((s) => (
+            <HudRow key={s.id} page icon={<Icon name="rocket" />} title={s.name} current={s.id === scene.id} onClick={() => openScene(s)} />
+          ))}
           <h2>Szenen</h2>
-          {SCENES.map((s) => (
+          {SCENES.filter((s) => !s.mission).map((s) => (
             <HudRow key={s.id} page icon={<Icon name={s.focus === 'sun' ? 'sun' : s.focus === 'earth' ? 'globe' : 'orbit'} />} title={s.name} current={s.id === scene.id} onClick={() => openScene(s)} />
           ))}
           <p class="sol-credits">
-            Bahnen: JPL-Näherungselemente, Meeus (Mond, Galileische Monde), IAU-Rotationsmodelle. Texturen: Solar System Scope (CC BY 4.0), NASA. Raumstationen: CelesTrak, SGP4.
+            Bahnen: JPL-Näherungselemente, Meeus (Mond, Galileische Monde), IAU-Rotationsmodelle. Texturen: Solar System Scope (CC BY 4.0), NASA. Raumstationen: CelesTrak, SGP4. Raumsonden: NASA/JPL Horizons.
           </p>
         </HudMenu>
       </OrbisHud>
@@ -117,7 +137,7 @@ export function App() {
         </button>
       </div>
 
-      {selected && e && <InfoCard engine={e} id={selected} onClose={() => setSelected(null)} />}
+      {selected && e && (CRAFT.has(selected) ? <CraftCard engine={e} id={selected} onClose={() => setSelected(null)} /> : <InfoCard engine={e} id={selected} onClose={() => setSelected(null)} />)}
 
       <div class="sol-bottom">
         {e && <TimeBar engine={e} scene={scene} onChange={() => setTick((t) => t + 1)} />}
